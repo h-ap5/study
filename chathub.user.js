@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🧩 Crack Chat Hub (크랙 채팅 허브)
 // @namespace    https://crack.wrtn.ai/
-// @version      1.1.17
+// @version      1.1.18
 // @updateURL    https://raw.githubusercontent.com/h-ap5/study/main/chathub.user.js
 // @downloadURL  https://raw.githubusercontent.com/h-ap5/study/main/chathub.user.js
 // @description  크랙 채팅 합본: 임시저장, 글자수, 채팅창 펼치기, 대시보드(해/달·소설/채팅 즉시 전환), 라디오존데, 채팅·출력 모델 공통 숨김.
@@ -4655,7 +4655,17 @@ const hubNotice = (() => {
         return !!targetName && getOfficialModelName(btn) === targetName.trim();
     }
 
+    // 2026-12 크랙: 모델 창은 위쪽 몇 개만 보여 주고(「대화 모드 편집」으로 사용자가 고름) 나머지는 맨 아래 「더 보기」 안에 둔다.
+    // 「더 보기」는 같은 창 안에서 펼쳐지고, 펼치면 「접기」로 바뀐다.
+    function getOfficialModelMoreButton(menu) {
+        if (!menu) return null;
+        return Array.from(menu.querySelectorAll('button')).find((b) =>
+            !isOwnEl(b) && !b.querySelector(SELECTOR.modelIcon)
+            && /^더\s*보기$/.test((b.textContent || '').replace(/\s+/g, ' ').trim())) || null;
+    }
+
     async function findOfficialModelItem(targetName, attempts = 20) {
+        let expanded = false;
         for (let i = 0; i < attempts; i++) {
             const menu = getOfficialModelMenu();
             if (menu) {
@@ -4663,6 +4673,11 @@ const hubNotice = (() => {
                     !it.disabled && it.getAttribute('aria-disabled') !== 'true'
                     && getOfficialModelName(it) === targetName.trim());
                 if (item) return item;
+                // 목록이 그려졌는데 없으면 「더 보기」 안에 있는 모델이다. 한 번만 펼치고 다시 찾는다.
+                if (!expanded && menu.querySelector(SELECTOR.modelIcon)) {
+                    const more = getOfficialModelMoreButton(menu);
+                    if (more) { expanded = true; fireModelSelectSequence(more); }
+                }
             }
             await sleep(50);
         }
